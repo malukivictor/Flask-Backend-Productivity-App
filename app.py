@@ -5,20 +5,25 @@ from sqlalchemy.exc import IntegrityError
 from config import api, app, db
 from models import User
 
+
 def user_to_dict(user):
     return {"id": user.id, "username": user.username}
+
 
 class Signup(Resource):
     def post(self):
         data = request.get_json() or {}
         username = (data.get("username") or "").strip()
         password = data.get("password") or ""
+        confirmation = data.get("password_confirmation")
 
         errors = []
-        if len(username) < 5:
-            errors.append("Username must be at least 5 characters.")
+        if len(username) < 3:
+            errors.append("Username must be at least 3 characters.")
         if len(password) < 8:
             errors.append("Password must be at least 8 characters.")
+        if confirmation is not None and confirmation != password:
+            errors.append("Password confirmation does not match.")
         if errors:
             return {"errors": errors}, 422
 
@@ -41,15 +46,17 @@ class Login(Resource):
         user = User.query.filter_by(username=data.get("username")).first()
 
         if user is None or not user.authenticate(data.get("password") or ""):
-            return {"error": "Invalid username or password."}, 401
+            return {"errors": ["Invalid username or password."]}, 401
 
         session["user_id"] = user.id
         return user_to_dict(user), 200
+
 
 class Logout(Resource):
     def delete(self):
         session.pop("user_id", None)
         return {}, 204
+
 
 class CheckSession(Resource):
     def get(self):
@@ -57,13 +64,15 @@ class CheckSession(Resource):
         user = db.session.get(User, user_id) if user_id else None
 
         if user is None:
-            return {"error": "Unauthorized."}, 401
+            return {"errors": ["Unauthorized."]}, 401
         return user_to_dict(user), 200
+
 
 api.add_resource(Signup, "/signup")
 api.add_resource(Login, "/login")
 api.add_resource(Logout, "/logout")
 api.add_resource(CheckSession, "/check_session")
+
 
 if __name__ == "__main__":
     app.run(port=5555, debug=True)
