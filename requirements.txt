@@ -1,0 +1,7 @@
+flask
+flask-sqlalchemy
+flask-migrate
+flask-restful
+flask-bcrypt
+faker
+pytest
