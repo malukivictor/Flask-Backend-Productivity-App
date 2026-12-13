@@ -3,4 +3,4 @@ __pycache__/
 instance/
 *.db
 .env
-.pytest_cache/
+.pytest_cache/cookies.txt
