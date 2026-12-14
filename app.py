@@ -3,18 +3,7 @@ from flask_restful import Resource
 from sqlalchemy.exc import IntegrityError
 from config import api, app, db
 from models import Entry, User
-
-def user_to_dict(user):
-    return {"id": user.id, "username": user.username}
-
-def entry_to_dict(entry):
-    return {
-        "id": entry.id,
-        "title": entry.title,
-        "content": entry.content,
-        "created_at": entry.created_at.isoformat(),
-        "user_id": entry.user_id,
-    }
+from schemas import EntrySchema, UserSchema
 
 def validate_entry(data, partial=False):
     errors = []
@@ -62,7 +51,7 @@ class Signup(Resource):
             db.session.rollback()
             return {"errors": ["Username already taken."]}, 422
         session["user_id"] = user.id
-        return user_to_dict(user), 201
+        return UserSchema().dump(user), 201
 
 class Login(Resource):
     def post(self):
@@ -72,7 +61,7 @@ class Login(Resource):
             return {"errors": ["Invalid username or password."]}, 401
         session.clear()
         session["user_id"] = user.id
-        return user_to_dict(user), 200
+        return UserSchema().dump(user), 200
 
 class Logout(Resource):
     def delete(self):
@@ -84,12 +73,12 @@ class CheckSession(Resource):
         user = db.session.get(User, session["user_id"])
         if user is None:
             return {"errors": ["Unauthorized."]}, 401
-        return user_to_dict(user), 200
+        return UserSchema().dump(user), 200
 
 class EntryList(Resource):
     def get(self):
         entries = Entry.query.filter_by(user_id=session["user_id"]).order_by(Entry.created_at.desc()).all()
-        return [entry_to_dict(e) for e in entries], 200
+        return EntrySchema(many=True).dump(entries), 200
 
     def post(self):
         data = request.get_json() or {}
@@ -99,14 +88,14 @@ class EntryList(Resource):
         entry = Entry(title=data["title"].strip(), content=data["content"].strip(), user_id=session["user_id"])
         db.session.add(entry)
         db.session.commit()
-        return entry_to_dict(entry), 201
+        return EntrySchema().dump(entry), 201
 
 class EntryDetail(Resource):
     def get(self, entry_id):
         entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
         if entry is None:
             return {"errors": ["Entry not found."]}, 404
-        return entry_to_dict(entry), 200
+        return EntrySchema().dump(entry), 200
 
     def patch(self, entry_id):
         entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
@@ -121,7 +110,7 @@ class EntryDetail(Resource):
         if "content" in data:
             entry.content = data["content"].strip()
         db.session.commit()
-        return entry_to_dict(entry), 200
+        return EntrySchema().dump(entry), 200
 
     def delete(self, entry_id):
         entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()

@@ -3,7 +3,7 @@ from app import app
 from config import db
 from models import Entry, User
 
-fake = Faker()
+fake = Faker("en_KE")
 seed_password = "Taskforce_141"
 
 def seed():
