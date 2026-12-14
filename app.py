@@ -1,4 +1,4 @@
-from flask import request, session
+from flask import jsonify, request, session
 from flask_restful import Resource
 from sqlalchemy.exc import IntegrityError
 from config import api, app, db
@@ -16,15 +16,6 @@ def entry_to_dict(entry):
         "user_id": entry.user_id,
     }
 
-def login_required(fn):
-    def wrapper(*args, **kwargs):
-        user_id = session.get("user_id")
-        user = db.session.get(User, user_id) if user_id else None
-        if user is None:
-            return {"errors": ["Unauthorized."]}, 401
-        return fn(*args, user=user, **kwargs)
-    return wrapper
-
 def validate_entry(data, partial=False):
     errors = []
     for field in ("title", "content"):
@@ -39,6 +30,13 @@ def validate_entry(data, partial=False):
     if isinstance(title, str) and len(title) > 120:
         errors.append("Title must be 120 characters or fewer.")
     return errors
+
+@app.before_request
+def check_if_logged_in():
+    if request.endpoint in ("login", "signup"):
+        return
+    if not session.get("user_id"):
+        return jsonify({"errors": ["Unauthorized."]}), 401
 
 class Signup(Resource):
     def post(self):
@@ -72,50 +70,46 @@ class Login(Resource):
         user = User.query.filter_by(username=data.get("username")).first()
         if user is None or not user.authenticate(data.get("password") or ""):
             return {"errors": ["Invalid username or password."]}, 401
+        session.clear()
         session["user_id"] = user.id
         return user_to_dict(user), 200
 
 class Logout(Resource):
     def delete(self):
-        session.pop("user_id", None)
+        session.clear()
         return {}, 204
 
 class CheckSession(Resource):
     def get(self):
-        user_id = session.get("user_id")
-        user = db.session.get(User, user_id) if user_id else None
+        user = db.session.get(User, session["user_id"])
         if user is None:
             return {"errors": ["Unauthorized."]}, 401
         return user_to_dict(user), 200
 
 class EntryList(Resource):
-    method_decorators = [login_required]
-
-    def get(self, user):
-        entries = Entry.query.filter_by(user_id=user.id).order_by(Entry.created_at.desc()).all()
+    def get(self):
+        entries = Entry.query.filter_by(user_id=session["user_id"]).order_by(Entry.created_at.desc()).all()
         return [entry_to_dict(e) for e in entries], 200
 
-    def post(self, user):
+    def post(self):
         data = request.get_json() or {}
         errors = validate_entry(data)
         if errors:
             return {"errors": errors}, 422
-        entry = Entry(title=data["title"].strip(), content=data["content"].strip(), user_id=user.id)
+        entry = Entry(title=data["title"].strip(), content=data["content"].strip(), user_id=session["user_id"])
         db.session.add(entry)
         db.session.commit()
         return entry_to_dict(entry), 201
 
 class EntryDetail(Resource):
-    method_decorators = [login_required]
-
-    def get(self, entry_id, user):
-        entry = Entry.query.filter_by(id=entry_id, user_id=user.id).first()
+    def get(self, entry_id):
+        entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
         if entry is None:
             return {"errors": ["Entry not found."]}, 404
         return entry_to_dict(entry), 200
 
-    def patch(self, entry_id, user):
-        entry = Entry.query.filter_by(id=entry_id, user_id=user.id).first()
+    def patch(self, entry_id):
+        entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
         if entry is None:
             return {"errors": ["Entry not found."]}, 404
         data = request.get_json() or {}
@@ -129,8 +123,8 @@ class EntryDetail(Resource):
         db.session.commit()
         return entry_to_dict(entry), 200
 
-    def delete(self, entry_id, user):
-        entry = Entry.query.filter_by(id=entry_id, user_id=user.id).first()
+    def delete(self, entry_id):
+        entry = Entry.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
         if entry is None:
             return {"errors": ["Entry not found."]}, 404
         db.session.delete(entry)

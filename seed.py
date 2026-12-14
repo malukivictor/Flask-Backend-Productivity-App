@@ -4,7 +4,7 @@ from config import db
 from models import Entry, User
 
 fake = Faker()
-seed_password = "wantam27"
+seed_password = "Taskforce_141"
 
 def seed():
     Entry.query.delete()
