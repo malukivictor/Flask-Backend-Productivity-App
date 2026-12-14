@@ -15,7 +15,7 @@ flask db upgrade
 python seed.py
 ```
 
-flask db upgrade creates the SQLite database from the migrations. python seed.py is optional. It adds three users (user1, user2, user3, password password123) with five entries each.
+flask db upgrade creates the SQLite database from the migrations. python seed.py is optional. It adds one user(user1, password wantam27) with five entries.
 
 ## Running
 
